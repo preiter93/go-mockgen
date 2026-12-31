@@ -7,9 +7,44 @@ import (
 )
 
 type MockUserClient struct {
-	GetUserFunc func(ctx context.Context, id string) (*User, error)
+	GetUserFunc  func(ctx context.Context, id string) (*User, error)
+	getUserCalls []MockUserClientGetUserCall
 }
 
-func (m *MockUserClient) GetUserfunc(ctx context.Context, id string) (*User, error) {
+var _ UserClient = (*MockUserClient)(nil)
+
+type MockUserClientGetUserCall struct {
+	Ctx context.Context
+	Id  string
+}
+
+func (m *MockUserClient) GetUser(ctx context.Context, id string) (*User, error) {
+	m.getUserCalls = append(m.getUserCalls, MockUserClientGetUserCall{
+		Ctx: ctx,
+		Id:  id,
+	})
+
+	if m.GetUserFunc == nil {
+		panic("MockUserClient.GetUser: GetUserFunc is not set")
+	}
+
 	return m.GetUserFunc(ctx, id)
+}
+
+func (m *MockUserClient) GetUserReturns(result0 *User, result1 error) {
+	m.GetUserFunc = func(ctx context.Context, id string) (*User, error) {
+		return result0, result1
+	}
+}
+
+func (m *MockUserClient) GetUserCall() *MockUserClientGetUserCall {
+	if len(m.getUserCalls) == 0 {
+		return nil
+	}
+
+	return &m.getUserCalls[len(m.getUserCalls)-1]
+}
+
+func (m *MockUserClient) GetUserCalls() []MockUserClientGetUserCall {
+	return m.getUserCalls
 }

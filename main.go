@@ -51,10 +51,21 @@ type (
 		Methods []Method
 	}
 
+	Parameter struct {
+		Name  string
+		Field string
+		Type  string
+	}
+
 	Method struct {
-		Name      string
-		Signature string
-		Args      string
+		Name       string
+		Signature  string
+		Args       string
+		CallName   string
+		CallField  string
+		Parameters []Parameter
+		Results    string
+		ResultArgs string
 	}
 )
 
@@ -249,15 +260,25 @@ func generateInterface(fset *token.FileSet, iface Interface) (Mock, error) {
 			return Mock{}, err
 		}
 
-		args, err := parameterNames(fn.Params)
+		parameters, args, err := parameters(fset, fn.Params)
+		if err != nil {
+			return Mock{}, err
+		}
+
+		results, resultArgs, err := results(fset, fn.Results)
 		if err != nil {
 			return Mock{}, err
 		}
 
 		methods = append(methods, Method{
-			Name:      method.Names[0].Name,
-			Signature: signature,
-			Args:      args,
+			Name:       method.Names[0].Name,
+			Signature:  strings.TrimPrefix(signature, "func"),
+			Args:       args,
+			CallName:   "Mock" + iface.Name + method.Names[0].Name + "Call",
+			CallField:  strings.ToLower(method.Names[0].Name[:1]) + method.Names[0].Name[1:] + "Calls",
+			Parameters: parameters,
+			Results:    results,
+			ResultArgs: resultArgs,
 		})
 	}
 
@@ -277,30 +298,76 @@ func nodeString(fset *token.FileSet, node ast.Node) (string, error) {
 	return buf.String(), nil
 }
 
-func parameterNames(fields *ast.FieldList) (string, error) {
+func parameters(fset *token.FileSet, fields *ast.FieldList) ([]Parameter, string, error) {
 	if fields == nil {
-		return "", nil
+		return nil, "", nil
 	}
 
-	var names []string
+	var params []Parameter
+	var args []string
 
 	for _, field := range fields.List {
+		typ, err := nodeString(fset, field.Type)
+		if err != nil {
+			return nil, "", err
+		}
+
+		variadic := false
+		if ellipsis, ok := field.Type.(*ast.Ellipsis); ok {
+			variadic = true
+
+			typ, err = nodeString(fset, ellipsis.Elt)
+			if err != nil {
+				return nil, "", err
+			}
+			typ = "[]" + typ
+		}
+
 		if len(field.Names) == 0 {
-			return "", fmt.Errorf("unnamed parameters are not supported")
+			return nil, "", fmt.Errorf("unnamed parameters are not supported")
 		}
 
 		for _, name := range field.Names {
-			arg := name.Name
+			params = append(params, Parameter{
+				Name:  name.Name,
+				Field: strings.ToUpper(name.Name[:1]) + name.Name[1:],
+				Type:  typ,
+			})
 
-			if _, ok := field.Type.(*ast.Ellipsis); ok {
+			arg := name.Name
+			if variadic {
 				arg += "..."
 			}
-
-			names = append(names, arg)
+			args = append(args, arg)
 		}
 	}
 
-	return strings.Join(names, ", "), nil
+	return params, strings.Join(args, ", "), nil
+}
+
+func results(fset *token.FileSet, fields *ast.FieldList) (string, string, error) {
+	if fields == nil {
+		return "", "", nil
+	}
+
+	var results []string
+	var args []string
+
+	for _, field := range fields.List {
+		typ, err := nodeString(fset, field.Type)
+		if err != nil {
+			return "", "", err
+		}
+
+		count := max(len(field.Names), 1)
+		for range count {
+			name := fmt.Sprintf("result%d", len(args))
+			results = append(results, name+" "+typ)
+			args = append(args, name)
+		}
+	}
+
+	return strings.Join(results, ", "), strings.Join(args, ", "), nil
 }
 
 func render(data *MockData) ([]byte, error) {

@@ -4,9 +4,9 @@ package {{.Package}}
 
 {{if .Imports}}
 import (
-    {{range .Imports}}
-    "{{.}}"
-    {{end}}
+	{{range .Imports}}
+	"{{.}}"
+	{{end}}
 )
 {{end}}
 
@@ -14,14 +14,53 @@ import (
 {{$mock := .}}
 
 type Mock{{$mock.Name}} struct {
-    {{range $mock.Methods}}
-    {{.Name}}Func {{.Signature}}
-    {{end}}
+	{{range .Methods}}
+	{{.Name}}Func func{{.Signature}}
+	{{.CallField}} []{{.CallName}}
+	{{end}}
 }
 
+var _ {{$mock.Name}} = (*Mock{{$mock.Name}})(nil)
+
 {{range .Methods}}
+type {{.CallName}} struct {
+	{{- range .Parameters}}
+	{{.Field}} {{.Type}}
+	{{- end}}
+}
+
 func (m *Mock{{$mock.Name}}) {{.Name}}{{.Signature}} {
-    return m.{{.Name}}Func({{.Args}})
+	m.{{.CallField}} = append(m.{{.CallField}}, {{.CallName}}{
+		{{- range .Parameters}}
+		{{.Field}}: {{.Name}},
+		{{- end}}
+	})
+
+	if m.{{.Name}}Func == nil {
+		panic("Mock{{$mock.Name}}.{{.Name}}: {{.Name}}Func is not set")
+	}
+
+	{{if .Results}}return {{end}}m.{{.Name}}Func({{.Args}})
+}
+
+{{if .Results}}
+func (m *Mock{{$mock.Name}}) {{.Name}}Returns({{.Results}}) {
+	m.{{.Name}}Func = func{{.Signature}} {
+		return {{.ResultArgs}}
+	}
+}
+{{end}}
+
+func (m *Mock{{$mock.Name}}) {{.Name}}Call() *{{.CallName}} {
+	if len(m.{{.CallField}}) == 0 {
+		return nil
+	}
+
+	return &m.{{.CallField}}[len(m.{{.CallField}})-1]
+}
+
+func (m *Mock{{$mock.Name}}) {{.Name}}Calls() []{{.CallName}} {
+	return m.{{.CallField}}
 }
 {{end}}
 
