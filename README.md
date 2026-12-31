@@ -8,7 +8,7 @@ A tool to generate mocks from interfaces.
 go install github.com/preiter93/go-mockgen@latest
 ```
 
-### Description
+### Usage
 
 Say you have the following interface:
 
@@ -98,5 +98,107 @@ func (mock *MockUserClient) GetUserCalls() []MockUserClientGetUserCall {
 	defer mock.mutex.Unlock()
 
 	return slices.Clone(mock.getUserCalls)
+}
+```
+
+Generate the mocks:
+
+```sh
+go-mockgen -dir .
+```
+
+Or with `go generate`:
+
+```go
+//go:generate go-mockgen -dir .
+```
+
+To test a function using `UserClient`:
+
+```go
+func UserExists(ctx context.Context, client UserClient, id string) (bool, error) {
+	user, err := client.GetUser(ctx, id)
+	if err != nil {
+		return false, err
+	}
+
+	return user != nil, nil
+}
+```
+
+Set return values with `GetUserReturns` or `GetUserFunc`, and check calls with `GetUserCall`:
+
+```go
+package example
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
+)
+
+func TestUserExists(t *testing.T) {
+	errNotReachable := errors.New("not reachable")
+
+	tests := []struct {
+		name     string
+		user     *User
+		err      error
+		want     bool
+		wantErr  error
+		wantCall *MockUserClientGetUserCall
+	}{
+		{
+			name:     "user exists",
+			user:     &User{ID: "2"},
+			want:     true,
+			wantCall: &MockUserClientGetUserCall{Id: "1"},
+		},
+		{
+			name:     "user does not exist",
+			user:     nil,
+			want:     false,
+			wantCall: &MockUserClientGetUserCall{Id: "1"},
+		},
+		{
+			name:     "client fails",
+			err:      errNotReachable,
+			wantErr:  errNotReachable,
+			wantCall: &MockUserClientGetUserCall{Id: "1"},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			client := &MockUserClient{}
+			client.GetUserReturns(test.user, test.err)
+
+			got, err := UserExists(t.Context(), client, "1")
+
+			if diff := cmp.Diff(test.wantErr, err, cmpopts.EquateErrors()); diff != "" {
+				t.Fatalf("error mismatch (-want +got):\n%s", diff)
+			}
+			if diff := cmp.Diff(test.want, got); diff != "" {
+				t.Errorf("result mismatch (-want +got):\n%s", diff)
+			}
+			ignoreContext := cmpopts.IgnoreFields(MockUserClientGetUserCall{}, "Ctx")
+			if diff := cmp.Diff(test.wantCall, client.GetUserCall(), ignoreContext); diff != "" {
+				t.Errorf("call mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+```
+
+For results that depend on the arguments, use `GetUserFunc`:
+
+```go
+client := &MockUserClient{
+	GetUserFunc: func(ctx context.Context, id string) (*User, error) {
+		return &User{ID: id}, nil
+	},
 }
 ```
