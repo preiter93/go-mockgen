@@ -4,9 +4,13 @@ package example
 
 import (
 	"context"
+	"slices"
+	"sync"
 )
 
 type MockUserClient struct {
+	mutex sync.Mutex
+
 	GetUserFunc  func(ctx context.Context, id string) (*User, error)
 	getUserCalls []MockUserClientGetUserCall
 }
@@ -18,33 +22,47 @@ type MockUserClientGetUserCall struct {
 	Id  string
 }
 
-func (m *MockUserClient) GetUser(ctx context.Context, id string) (*User, error) {
-	m.getUserCalls = append(m.getUserCalls, MockUserClientGetUserCall{
+func (mock *MockUserClient) GetUser(ctx context.Context, id string) (*User, error) {
+	mock.mutex.Lock()
+	mock.getUserCalls = append(mock.getUserCalls, MockUserClientGetUserCall{
 		Ctx: ctx,
 		Id:  id,
 	})
+	function := mock.GetUserFunc
+	mock.mutex.Unlock()
 
-	if m.GetUserFunc == nil {
+	if function == nil {
 		panic("MockUserClient.GetUser: GetUserFunc is not set")
 	}
 
-	return m.GetUserFunc(ctx, id)
+	return function(ctx, id)
 }
 
-func (m *MockUserClient) GetUserReturns(result0 *User, result1 error) {
-	m.GetUserFunc = func(ctx context.Context, id string) (*User, error) {
+func (mock *MockUserClient) GetUserReturns(result0 *User, result1 error) {
+	mock.mutex.Lock()
+	defer mock.mutex.Unlock()
+
+	mock.GetUserFunc = func(ctx context.Context, id string) (*User, error) {
 		return result0, result1
 	}
 }
 
-func (m *MockUserClient) GetUserCall() *MockUserClientGetUserCall {
-	if len(m.getUserCalls) == 0 {
+func (mock *MockUserClient) GetUserCall() *MockUserClientGetUserCall {
+	mock.mutex.Lock()
+	defer mock.mutex.Unlock()
+
+	if len(mock.getUserCalls) == 0 {
 		return nil
 	}
 
-	return &m.getUserCalls[len(m.getUserCalls)-1]
+	call := mock.getUserCalls[len(mock.getUserCalls)-1]
+
+	return &call
 }
 
-func (m *MockUserClient) GetUserCalls() []MockUserClientGetUserCall {
-	return m.getUserCalls
+func (mock *MockUserClient) GetUserCalls() []MockUserClientGetUserCall {
+	mock.mutex.Lock()
+	defer mock.mutex.Unlock()
+
+	return slices.Clone(mock.getUserCalls)
 }
