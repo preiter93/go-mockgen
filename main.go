@@ -153,7 +153,6 @@ func run(config *Config) error {
 		if err != nil {
 			return err
 		}
-		// fmt.Printf("%v\n", string(generated))
 
 		outputPath := filepath.Join(pkg.Dir, config.output)
 
