@@ -56,8 +56,9 @@ type (
 	}
 
 	Mock struct {
-		Name    string
-		Methods []Method
+		Name          string
+		InterfaceName string
+		Methods       []Method
 	}
 
 	Import struct {
@@ -356,6 +357,8 @@ func generateInterface(fset *token.FileSet, iface Interface) (Mock, error) {
 		return Mock{}, fmt.Errorf("generic interfaces are not supported: %s", iface.Name)
 	}
 
+	name := "Mock" + strings.ToUpper(iface.Name[:1]) + iface.Name[1:]
+
 	var methods []Method
 
 	for _, method := range iface.Type.Methods.List {
@@ -416,7 +419,7 @@ func generateInterface(fset *token.FileSet, iface Interface) (Mock, error) {
 			Name:       method.Names[0].Name,
 			Signature:  signature,
 			Args:       strings.Join(args, ", "),
-			CallName:   "Mock" + iface.Name + method.Names[0].Name + "Call",
+			CallName:   name + method.Names[0].Name + "Call",
 			CallField:  strings.ToLower(method.Names[0].Name[:1]) + method.Names[0].Name[1:] + "Calls",
 			Parameters: parameters,
 			Results:    strings.Join(results, ", "),
@@ -425,8 +428,9 @@ func generateInterface(fset *token.FileSet, iface Interface) (Mock, error) {
 	}
 
 	mock := Mock{
-		Name:    iface.Name,
-		Methods: methods,
+		Name:          name,
+		InterfaceName: iface.Name,
+		Methods:       methods,
 	}
 
 	if err := checkNameClashes(mock); err != nil {
@@ -456,7 +460,7 @@ func checkNameClashes(mock Mock) error {
 
 		for _, name := range generated {
 			if names[name] {
-				return fmt.Errorf("mock for %s: %s is generated twice, rename method %s", mock.Name, name, method.Name)
+				return fmt.Errorf("%s: %s is generated twice, rename method %s", mock.Name, name, method.Name)
 			}
 			names[name] = true
 		}

@@ -11,7 +11,7 @@ import (
 {{range .Mocks}}
 {{$mock := .}}
 
-type Mock{{$mock.Name}} struct {
+type {{$mock.Name}} struct {
 	mutex sync.Mutex
 	{{range .Methods}}
 	{{.Name}}Func func{{.Signature}}
@@ -19,7 +19,7 @@ type Mock{{$mock.Name}} struct {
 	{{end}}
 }
 
-var _ {{$mock.Name}} = (*Mock{{$mock.Name}})(nil)
+var _ {{$mock.InterfaceName}} = (*{{$mock.Name}})(nil)
 
 {{range .Methods}}
 type {{.CallName}} struct {
@@ -28,7 +28,7 @@ type {{.CallName}} struct {
 	{{- end}}
 }
 
-func (mock *Mock{{$mock.Name}}) {{.Name}}{{.Signature}} {
+func (mock *{{$mock.Name}}) {{.Name}}{{.Signature}} {
 	mock.mutex.Lock()
 	mock.{{.CallField}} = append(mock.{{.CallField}}, {{.CallName}}{
 		{{- range .Parameters}}
@@ -39,14 +39,14 @@ func (mock *Mock{{$mock.Name}}) {{.Name}}{{.Signature}} {
 	mock.mutex.Unlock()
 
 	if function == nil {
-		panic("Mock{{$mock.Name}}.{{.Name}}: {{.Name}}Func is not set")
+		panic("{{$mock.Name}}.{{.Name}}: {{.Name}}Func is not set")
 	}
 
 	{{if .Results}}return {{end}}function({{.Args}})
 }
 
 {{if .Results}}
-func (mock *Mock{{$mock.Name}}) {{.Name}}Returns({{.Results}}) {
+func (mock *{{$mock.Name}}) {{.Name}}Returns({{.Results}}) {
 	mock.mutex.Lock()
 	defer mock.mutex.Unlock()
 
@@ -56,7 +56,7 @@ func (mock *Mock{{$mock.Name}}) {{.Name}}Returns({{.Results}}) {
 }
 {{end}}
 
-func (mock *Mock{{$mock.Name}}) {{.Name}}Call() *{{.CallName}} {
+func (mock *{{$mock.Name}}) {{.Name}}Call() *{{.CallName}} {
 	mock.mutex.Lock()
 	defer mock.mutex.Unlock()
 
@@ -69,14 +69,14 @@ func (mock *Mock{{$mock.Name}}) {{.Name}}Call() *{{.CallName}} {
 	return &call
 }
 
-func (mock *Mock{{$mock.Name}}) {{.Name}}Calls() []{{.CallName}} {
+func (mock *{{$mock.Name}}) {{.Name}}Calls() []{{.CallName}} {
 	mock.mutex.Lock()
 	defer mock.mutex.Unlock()
 
 	return slices.Clone(mock.{{.CallField}})
 }
 
-func (mock *Mock{{$mock.Name}}) {{.Name}}CallCount() int {
+func (mock *{{$mock.Name}}) {{.Name}}CallCount() int {
 	mock.mutex.Lock()
 	defer mock.mutex.Unlock()
 
