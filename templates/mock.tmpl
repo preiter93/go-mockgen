@@ -75,6 +75,13 @@ func (mock *Mock{{$mock.Name}}) {{.Name}}Calls() []{{.CallName}} {
 
 	return slices.Clone(mock.{{.CallField}})
 }
+
+func (mock *Mock{{$mock.Name}}) {{.Name}}CallCount() int {
+	mock.mutex.Lock()
+	defer mock.mutex.Unlock()
+
+	return len(mock.{{.CallField}})
+}
 {{end}}
 
 {{end}}

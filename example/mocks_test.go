@@ -66,3 +66,10 @@ func (mock *MockUserClient) GetUserCalls() []MockUserClientGetUserCall {
 
 	return slices.Clone(mock.getUserCalls)
 }
+
+func (mock *MockUserClient) GetUserCallCount() int {
+	mock.mutex.Lock()
+	defer mock.mutex.Unlock()
+
+	return len(mock.getUserCalls)
+}
